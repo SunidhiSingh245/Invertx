@@ -1,0 +1,6 @@
+# Both resources have live inversion edges at tick 4 under Plain and PIP.
+BusLogger 10 0 30 +1 8 -1
+RadioLogger 20 1 30 +2 7 -2
+SensorReader 60 3 14 +1 2 -1
+RadioControl 80 4 12 +2 2 -2
+Mapping 40 5 26 6

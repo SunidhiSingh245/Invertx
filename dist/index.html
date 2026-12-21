@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A visual operating systems lab for real-time scheduling protocols.">
+<title>InvertX — Real-time Scheduling Lab</title>
+<link rel="stylesheet" href="style.css">
+<script src="data.js" defer></script>
+<script src="charts.js" defer></script>
+<script src="workload.js" defer></script>
+<script src="lab.js" defer></script>
+</head>
+<body>
+<header class="wrap nav">
+<a class="brand" href="#"><span class="mark" aria-hidden="true">✳</span> InvertX</a>
+<nav aria-label="Main"><a href="#lab">Experiment</a><a href="#stress">Stress test</a><a href="#protocols">Protocols</a></nav>
+</header>
+<main>
+<section class="hero wrap">
+<div class="hero-copy"><p class="eyebrow"><span></span> OPERATING SYSTEMS LAB</p>
+<h1>Real-time<br><em>scheduling lab</em></h1>
+<p>Compare how Plain scheduling, Priority Inheritance, and Priority Ceiling handle shared locks in a simulated drone controller.</p>
+<a class="button" href="#lab">Run a workload <span aria-hidden="true">↗</span></a>
+</div>
+<div class="illustration" aria-hidden="true">
+<div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+<div class="crosshair cross-one">+</div><div class="crosshair cross-two">+</div>
+<div class="instrument"><small>FLIGHT CONTROLLER MODEL</small><div><i></i><section><b>Stabilization</b><span>HIGH PRIORITY</span></section></div><div><i></i><section><b>Mapping</b><span>MEDIUM PRIORITY</span></section></div><div><i></i><section><b>Telemetry</b><span>LOW PRIORITY</span></section></div></div>
+</div>
+</section>
+<section class="lab wrap" id="lab">
+<div class="section-head"><div><p class="eyebrow">SCHEDULER TRACE</p><h2>Workload lab</h2></div><div class="result-downloads"><a class="secondary" id="download-workload" hidden download="workload.txt">Download input ↓</a><a class="secondary" id="download" hidden download="events.csv">Download trace ↓</a></div></div>
+<div class="panel">
+<form id="workload-form" class="workload">
+  <div class="editor-heading">
+    <h3>Task configuration</h3>
+    <label class="editor-mode"><input type="checkbox" id="text-mode"> Paste as text</label>
+  </div>
+  <div class="editor-tools">
+    <label class="preset-select">Scenario
+      <select id="workload-preset">
+        <option value="classic">Classic priority inversion</option>
+        <option value="nested">Nested resource contention</option>
+        <option value="parallel">Simultaneous resource inversions</option>
+        <option value="deadlock">Circular lock requests</option>
+      </select>
+    </label>
+    <button class="secondary" type="button" id="load-preset">Load into editor</button>
+    <button class="secondary" id="generate" type="button">Generate tasks</button>
+    <details class="generator-options"><summary>Generator settings</summary>
+      <div class="workload-actions">
+        <label>Seed <input id="seed" type="number" min="0" max="2147483647" value="42"></label>
+        <label>Case <input id="case" type="number" min="1" max="10000" value="1"></label>
+      </div>
+    </details>
+  </div>
+  <div id="task-editor">
+    <div id="task-cards" class="task-cards"></div>
+    <button class="secondary" id="add-task" type="button">+ Add task</button>
+  </div>
+  <div id="text-editor" hidden>
+    <label for="workload">Workload text or CSV</label>
+    <p id="workload-help">One task per line in the order <code>Name Priority Release Period Steps</code>. A number is CPU ticks, <code>+1</code> locks resource 1, and <code>-1</code> releases it.</p>
+    <textarea id="workload" rows="6" spellcheck="false" aria-describedby="workload-help"></textarea>
+  </div>
+  <div class="workload-actions run-actions">
+    <button class="button" type="submit" value="observe">Watch live</button>
+    <button class="secondary" type="submit" value="run">Run instantly</button>
+  </div>
+</form>
+<p id="live-status" role="status" class="description"></p>
+<section class="live-experiment" id="live-experiment" hidden>
+  <div class="live-header">
+    <h3>Scheduler in action</h3>
+    <div class="live-modes" aria-label="Current scheduling mode"><span data-mode="Plain">Plain</span><span data-mode="PIP">PIP</span><span data-mode="PCP">PCP</span></div>
+  </div>
+  <div class="machine-state" aria-label="Scheduler state">
+    <article class="machine-cell"><h4>CPU</h4><strong id="live-cpu">Idle</strong></article>
+    <article class="machine-cell"><h4>Locks held</h4><ul id="live-locks"></ul></article>
+    <article class="machine-cell"><h4>Waiting tasks</h4><ul id="live-waits"></ul></article>
+  </div>
+  <p class="live-current" id="live-current"></p>
+  <details class="live-event-details"><summary>Recent events</summary><ol class="live-events" id="live-events"></ol></details>
+</section>
+<details class="result-disclosure trace-options"><summary>Open a saved run</summary><div class="controls"><label>Saved trace <select id="scenario"><option value="">Choose a saved trace</option><option value="classic">Classic priority inversion</option><option value="nested">Nested resource contention</option><option value="parallel">Simultaneous resource inversions</option><option value="deadlock">Circular lock requests</option></select></label><label class="secondary upload">Load C trace ↑<input id="import" type="file" accept=".csv,text/csv"></label></div></details>
+<p class="description" id="description"></p>
+<p id="status" role="status"></p>
+<div id="run-results" hidden>
+<h3>Experiment results</h3>
+<div id="metrics" class="metrics"></div>
+
+<div class="timeline-heading"><h3>Execution timeline</h3><span>Logical CPU ticks</span></div>
+<div id="timeline-controls" class="timeline-controls" hidden><button type="button" class="secondary" id="timeline-prev">Previous</button><span id="timeline-range"></span><button type="button" class="secondary" id="timeline-next">Next</button></div>
+<div class="timeline-scroll"><div id="timeline"></div></div>
+<p id="legend" class="legend"></p>
+<details class="result-disclosure"><summary>View wait chart</summary>
+<article class="chart scenario-chart">
+  <h4>Selected scenario</h4><p>Longest completed wait (ticks)</p>
+  <div id="wait-chart"></div>
+</article>
+</details>
+<details class="result-disclosure"><summary>What happened</summary>
+  <p id="finding-outcome"></p>
+  <p id="finding-events" hidden></p>
+</details>
+<details class="result-disclosure"><summary>Inspect lock and scheduling events</summary><div class="event-scroll"><table><thead><tr><th>Mode</th><th>Tick</th><th>Event</th><th>Task</th><th>Resource</th><th>Blocker</th><th>Value</th></tr></thead><tbody id="events"></tbody></table></div></details><details class="result-disclosure" id="console-details" hidden><summary>Ubuntu terminal output</summary><pre id="terminal"></pre></details></div>
+</div>
+</section>
+<section class="wrap stress" id="stress">
+  <div class="section-head">
+    <div><p class="eyebrow">REPRODUCIBLE RESULTS</p><h2>Under contention</h2></div>
+    <a class="secondary" href="results.png" download>Download saved report ↓</a>
+  </div>
+  <form id="stress-form" class="workload-actions stress-form">
+    <label>Cases <input id="stress-count" type="number" min="1" max="500" value="100" required></label>
+    <label>Seed <input id="stress-seed" type="number" min="0" max="2147483647" value="42" required></label>
+    <button class="button" type="submit">Run stress test</button>
+    <button class="secondary" id="load-saved-stress" type="button">Load saved batch</button>
+  </form>
+  <p id="stress-status" role="status"></p>
+  <div id="stress-results" hidden>
+    <div class="stress-card">
+      <div>
+        <h3>Outcomes across task sets</h3>
+        <p id="stress-caption"></p>
+        <label>Show <select id="stress-metric"><option value="misses">Deadline misses</option><option value="chains">Chain blocking</option><option value="deadlocks">Deadlocks</option></select></label>
+        <a class="stress-download" id="stress-download" download="stress.csv">Download batch CSV ↓</a>
+      </div>
+      <div id="stress-bars"></div>
+    </div>
+    <details class="result-disclosure"><summary>What happened</summary><p id="batch-finding"></p></details>
+    <details class="result-disclosure"><summary id="comparison-title">View batch charts</summary>
+<div class="chart-grid">
+      <article class="chart">
+        <h4>Randomized scenarios</h4><p>Total missed deadlines</p>
+        <div id="deadline-chart"></div>
+      </article>
+      <article class="chart contention-chart">
+        <h4>Contention by task count</h4>
+        <p>Average of each case’s longest completed wait, grouped by task count.</p>
+        <div class="chart-legend" aria-label="Chart legend"><span class="plain-series">Plain</span><span class="pip-series">PIP</span><span class="pcp-series">PCP</span></div>
+        <canvas id="contention-plot" width="480" height="300" role="img" aria-label="Completed waits by number of tasks. Exact figures are in the table below."></canvas>
+        <details><summary>View chart values</summary><div id="contention-values"></div></details>
+      </article>
+    </div>
+    </details>
+  </div>
+</section>
+<section class="wrap protocols" id="protocols"><details class="result-disclosure"><summary>About the scheduling policies</summary><div class="definitions">
+<article><h3>Plain</h3><p>Fixed priorities decide who runs. An unrelated medium-priority task can delay the low-priority lock owner while an urgent task waits.</p></article>
+<article><h3>Inheritance</h3><p>A blocked task lends its priority to the owner. That boost propagates through a chain of owners and falls away as waiters unblock.</p></article>
+<article><h3>Ceiling</h3><p>Each resource takes the highest base priority of any task that uses it. The scheduler checks the system ceiling before granting a lock and inherits priority when it blocks a request.</p></article>
+</div></details></section>
+</main>
+<footer class="wrap"><span>✳ InvertX</span><span>C · POSIX threads · Ubuntu</span></footer>
+</body>
+</html>
